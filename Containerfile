@@ -36,9 +36,11 @@ RUN set -ex; \
       ln -sf /usr/local/bin/gmake /tmp/makebin/make; \
       PATH="/tmp/makebin:${PATH}" MAKE=gmake VW_VERSION=${VERSION} \
         cargo build --locked --release --features sqlite,postgresql,vendored_openssl; \
-      cp target/release/vaultwarden /app/vaultwarden
+      cp target/release/vaultwarden /app/vaultwarden; \
+      install -m 644 LICENSE.txt /app/LICENSE.txt
 
-# Web vault version comes from upstream's docker/DockerSettings.yaml
+# Web vault version comes from upstream's docker/DockerSettings.yaml. Its release tarball
+# has no license text, so the license is taken from bw_web_builds at the same tag.
 RUN set -ex; \
       web_vault_version=$(sed -nE 's/^vault_version: "([^"]+)"/\1/p' docker/DockerSettings.yaml); \
       test -n "${web_vault_version}"; \
@@ -48,7 +50,10 @@ RUN set -ex; \
       expected=$(grep " bw_web_${web_vault_version}.tar.gz\$" /tmp/bw_web.sha256sums.txt | cut -d' ' -f1); \
       test -n "${expected}"; \
       sha256 -c "${expected}" /tmp/bw_web.tar.gz; \
-      tar -xzf /tmp/bw_web.tar.gz -C /app
+      tar -xzf /tmp/bw_web.tar.gz -C /app; \
+      fetch -o /tmp/bw_web.LICENSE.txt https://raw.githubusercontent.com/dani-garcia/bw_web_builds/${web_vault_version}/LICENSE.txt; \
+      test -s /tmp/bw_web.LICENSE.txt; \
+      install -m 644 /tmp/bw_web.LICENSE.txt /app/LICENSE-web-vault.txt
 
 # podman build --target output -o type=local,dest=./out
 FROM scratch AS output

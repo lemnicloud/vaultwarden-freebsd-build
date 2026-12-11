@@ -81,6 +81,8 @@ jobs:
               .
             test -f out/vaultwarden
             test -d out/web-vault
+            test -f out/LICENSE.txt
+            test -f out/LICENSE-web-vault.txt
             file out/vaultwarden
 
             name="vaultwarden-v${version}-freebsd-amd64"
@@ -89,6 +91,9 @@ jobs:
             cp out/vaultwarden "${staging}/${name}/vaultwarden"
             cp -R out/web-vault "${staging}/${name}/web-vault"
             chmod 755 "${staging}/${name}/vaultwarden"
+            cp out/LICENSE.txt "${staging}/${name}/LICENSE.txt"
+            cp out/LICENSE-web-vault.txt "${staging}/${name}/LICENSE-web-vault.txt"
+            chmod 644 "${staging}/${name}/LICENSE.txt" "${staging}/${name}/LICENSE-web-vault.txt"
             tar -cf "${staging}/archive.tar" -C "${staging}" "${name}"
             zstd -T0 -q -o "dist/${name}.tar.zst" "${staging}/archive.tar"
             rm -rf "${staging}" out
