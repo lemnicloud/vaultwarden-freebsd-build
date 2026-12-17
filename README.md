@@ -55,7 +55,9 @@ The `Containerfile` uses `docker.io/freebsd/freebsd-toolchain:15.1`:
 
 ## Release
 
-Create a GitHub release whose tag is the upstream Vaultwarden version, without a leading `v` (for example `1.37.5`), and publish it; the workflow attaches the archive and checksum. For the workflow's steps:
+[Upstream releases](.github/workflows/upstream.yml) checks the latest stable upstream release every six hours. It automatically builds and publishes a newer version after FreeBSD binary and package checks pass. Failed builds retry on the next check. Existing releases with missing assets require repair. Run **Upstream releases** manually to check now, or run **Release** with a bare version to build an artifact. Select **publish** on the default branch to create a release.
+
+Alternatively, create a GitHub release whose tag is the upstream Vaultwarden version, without a leading `v` (for example `1.37.5`), and publish it; the workflow attaches the archive and checksum. For the workflow's steps:
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) runs on `release: published`:
 

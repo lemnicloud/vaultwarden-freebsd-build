@@ -1,0 +1,51 @@
+name: Upstream releases
+
+on:
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.detect.outputs.version }}
+    steps:
+      - id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/dani-garcia/vaultwarden/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected upstream tag $tag"; exit 1; }
+          echo "Upstream dani-garcia/vaultwarden at $tag" >> "$GITHUB_STEP_SUMMARY"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --slurp > releases.json
+          archive="vaultwarden-v${tag#v}-freebsd-amd64.tar.zst"
+          if jq -e --arg t "$tag" 'any(.[][]; .tag_name == $t)' releases.json >/dev/null; then
+            jq -e --arg t "$tag" --arg a "$archive" '
+              any(.[][]; .tag_name == $t and (.draft or .prerelease | not) and
+                ([.assets[] | select(.state == "uploaded") | .name] | (index($a) != null and index($a + ".sha256") != null)))' releases.json >/dev/null ||
+              { echo "::error::Existing $tag release is incomplete or unpublished"; exit 1; }
+            echo "Already published $tag" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          latest=$(jq -r '.[][] | select(.draft or .prerelease | not) | .tag_name' releases.json |
+            awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -1)
+          if [[ -n "$latest" && $(printf '%s\n' "$latest" "$tag" | sort -V | tail -1) != "$tag" ]]; then
+            echo "Skipping older upstream $tag" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: detect
+    if: needs.detect.outputs.version != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.detect.outputs.version }}
+      publish: true

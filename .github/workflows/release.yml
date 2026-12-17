@@ -3,28 +3,68 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Upstream version without the v
+        required: true
+        type: string
+      publish:
+        description: Create a release after successful validation (default branch only)
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || format('{0}', inputs.version) }}
+  cancel-in-progress: false
 
 jobs:
   freebsd-amd64:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      VERSION: ${{ github.event.release.tag_name || inputs.version }}
     steps:
+      - name: Validate release inputs
+        env:
+          TAG: ${{ github.event.release.tag_name || format('{0}', inputs.version) }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid version"; exit 1; }
+          if [[ "$PUBLISH" == true && "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Publish from the default branch only"
+            exit 1
+          fi
+
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Build on FreeBSD
         uses: vmactions/freebsd-vm@v1
         with:
           release: "15.1"
+          usesh: true
+          envs: VERSION
           arch: x86_64
           mem: 10240
           cache-after-prepare: true
           prepare: |
             set -eu
             export ASSUME_ALWAYS_YES=yes
-            pkg install -y podman-suite
+            pkg install -y podman-suite postgresql18-client
 
             mount -t fdescfs | grep -q 'on /dev/fd' || mount -t fdescfs fdesc /dev/fd
 
@@ -64,7 +104,7 @@ jobs:
               echo "this workflow builds amd64 only" >&2
               exit 1
             fi
-            version="${GITHUB_REF_NAME#v}"
+            version="${VERSION#v}"
             if [ -z "${version}" ]; then
               echo "release tag is empty" >&2
               exit 1
@@ -80,10 +120,11 @@ jobs:
               -f Containerfile \
               .
             test -f out/vaultwarden
-            test -d out/web-vault
+            test -s out/web-vault/index.html
             test -f out/LICENSE.txt
             test -f out/LICENSE-web-vault.txt
-            file out/vaultwarden
+            file out/vaultwarden | grep -E "ELF 64-bit.*x86-64"
+            out/vaultwarden --version
 
             name="vaultwarden-v${version}-freebsd-amd64"
             staging=$(mktemp -d)
@@ -102,9 +143,34 @@ jobs:
             printf '%s  %s\n' "${hash}" "${name}.tar.zst" > "dist/${name}.tar.zst.sha256"
             echo "${hash}  ${name}.tar.zst"
 
-      - name: Upload to release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freebsd-amd64
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: freebsd-amd64
+    if: github.event_name == 'release' || (inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: freebsd-amd64
+      - name: Verify and publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
         run: |
-          set -eu
-          gh release upload "${GITHUB_REF_NAME}" dist/*.tar.zst dist/*.sha256 --clobber
+          set -euo pipefail
+          tag="${VERSION#v}"
+          archive="vaultwarden-v${VERSION#v}-freebsd-amd64.tar.zst"
+          sha256sum "$archive" | diff - "$archive.sha256"
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            gh release upload "$GITHUB_REF_NAME" "$archive" "$archive.sha256" --clobber
+          else
+            gh release create "$tag" "$archive" "$archive.sha256" --target "$GITHUB_SHA" --title "$tag"               --notes "FreeBSD 15.1 amd64 build of [dani-garcia/vaultwarden $tag](https://github.com/dani-garcia/vaultwarden/releases/tag/$tag). [Build log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          fi
