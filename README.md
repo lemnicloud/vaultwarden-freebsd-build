@@ -100,7 +100,9 @@ The angelbase runtime follows this repository's releases, with no tag prefix and
 
 ## Contributing
 
-Issues and pull requests are welcome, for example for a build failure on a new Vaultwarden release. Keep changes to the Containerfile and workflow small and say how you tested them. A change to what the build produces should be explained in the pull request.
+This project does not accept external contributions at this time. Bug reports
+with a clear reproduction are welcome as issues; security reports should go
+through [SECURITY.md](SECURITY.md). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 
