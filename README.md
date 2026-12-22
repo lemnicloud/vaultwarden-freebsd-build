@@ -11,7 +11,7 @@ It is used by [angelbase](https://angelbase.ai.id), a Heroku/fly.io-style platfo
 
 Vaultwarden does not publish FreeBSD binaries. This repository builds it from source at the upstream release tag with the `sqlite`, `postgresql` and `vendored_openssl` features, and bundles the matching web vault build from [`dani-garcia/bw_web_builds`](https://github.com/dani-garcia/bw_web_builds).
 
-It is one of angelbase's FreeBSD binary builds, alongside [`pocketbase-freebsd-build`](https://github.com/lemnicloud/pocketbase-freebsd-build), [`wkhtmltopdf-freebsd-build`](https://github.com/lemnicloud/wkhtmltopdf-freebsd-build) and [`workerd-freebsd-build`](https://github.com/lemnicloud/workerd-freebsd-build). The runtime definition lives in the [`runtimes`](https://github.com/lemnicloud/runtimes/tree/master/catalog/vaultwarden) catalog.
+It is one of angelbase's FreeBSD binary builds, alongside [`pocketbase-freebsd-build`](https://github.com/lemnicloud/pocketbase-freebsd-build), [`wkhtmltopdf-freebsd-build`](https://github.com/lemnicloud/wkhtmltopdf-freebsd-build) and [`workerd-freebsd-build`](https://github.com/lemnicloud/workerd-freebsd-build).
 
 ## Artifact
 
@@ -79,11 +79,11 @@ file vaultwarden-v1.37.5-freebsd-amd64/vaultwarden
 
 ## Use in angelbase
 
-The catalog's [`vaultwarden` runtime](https://github.com/lemnicloud/runtimes/tree/master/catalog/vaultwarden) (`setup/000.sh`) downloads the release asset for the pinned `VERSION`, verifies `VERSION_SHA256`, installs `/usr/local/bin/vaultwarden`, and copies `web-vault` to `/usr/local/share/web-vault`.
+The `vaultwarden` runtime downloads the release asset for its pinned version, verifies the SHA-256, installs `/usr/local/bin/vaultwarden`, and copies `web-vault` to `/usr/local/share/web-vault`.
 
-The runtime is a child of `base-15-1-r9` and declares no extra packages: the base already provides `postgresql18-client` (`libpq`), the only non-base shared library the binary needs. Outside angelbase, install `postgresql18-client` before running it.
+The runtime declares no extra packages: its base already provides `postgresql18-client` (`libpq`), the only non-base shared library the binary needs. Outside angelbase, install `postgresql18-client` before running it.
 
-The `angelbase-vaultwarden` entrypoint sets `ROCKET_ADDRESS=0.0.0.0` and `ROCKET_PORT` from `PORT` (default port 8080). The catalog's environment is:
+The `angelbase-vaultwarden` entrypoint sets `ROCKET_ADDRESS=0.0.0.0` and `ROCKET_PORT` from `PORT` (default port 8080). The runtime's environment is:
 
 | Variable | Value |
 |---|---|
@@ -92,11 +92,11 @@ The `angelbase-vaultwarden` entrypoint sets `ROCKET_ADDRESS=0.0.0.0` and `ROCKET
 | `WEB_VAULT_FOLDER` | `/usr/local/share/web-vault` |
 | `DATABASE_URL` | `sqlite:///srv/data/vaultwarden.db` by default; `postgresql://` is supported |
 
-Attach a volume at `/srv/data` for the database and attachments. The web vault directory is read-only application content. See the [runtime guide](https://github.com/lemnicloud/runtimes/blob/master/catalog/vaultwarden/README.md).
+Attach a volume at `/srv/data` for the database and attachments. The web vault directory is read-only application content. See the [Vaultwarden guide](https://angelbase.ai.id/docs/applications/vaultwarden/).
 
 ## Versions
 
-[`update_versions.py`](https://github.com/lemnicloud/runtimes/blob/master/update_versions.py) in the runtimes repository maps the `vaultwarden` runtime to this repository with an empty tag prefix and asset pattern `vaultwarden-v{version}-freebsd-amd64.tar.zst`; the catalog pins both the version and the digest. The current catalog release is `1.37.5`. The web vault version follows upstream's `docker/DockerSettings.yaml` for that release.
+The angelbase runtime follows this repository's releases, with no tag prefix and asset pattern `vaultwarden-v{version}-freebsd-amd64.tar.zst`, and pins both the version and the digest. The web vault version follows upstream's `docker/DockerSettings.yaml` for that release.
 
 ## Contributing
 
